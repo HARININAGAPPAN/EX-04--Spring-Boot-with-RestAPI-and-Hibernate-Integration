@@ -32,11 +32,100 @@ DELETE /movies/{id}
 
 
 ## PROGRAM CODE (Main Files):
-### application.properties
+
+### Pom.xml
+
+```
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+    <groupId>com.example</groupId>
+    <artifactId>Movie</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>Movie</name>
+    <description>Movie</description>
+    <url/>
+    <licenses>
+        <license/>
+    </licenses>
+    <developers>
+        <developer/>
+    </developers>
+    <scm>
+        <connection/>
+        <developerConnection/>
+        <tag/>
+        <url/>
+    </scm>
+    <properties>
+        <java.version>27</java.version>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-h2console</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
+```
+
+## application.properties
+
+```
+spring.application.name=MOVIE
 spring.datasource.url=jdbc:h2:mem:testdb
 spring.datasource.driverClassName=org.h2.Driver
+spring.datasource.username=sa
+spring.datasource.password=
+spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+server.port=8081
+
+```
 ### Movie.java
 
 @Entity
@@ -52,50 +141,164 @@ public class Movie {
     // Getters and Setters
 }
 ### MovieRepository.java
-java
-Copy
-Edit
-public interface MovieRepository extends JpaRepository<Movie, Long> {}
+
+```
+package com.example.movie;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
+public class Movie {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+    private String genre;
+    private double rating;
+    private int releaseYear;
+
+    public Movie() {
+    }
+
+    public Movie(String title, String genre,
+                 double rating, int releaseYear) {
+        this.title = title;
+        this.genre = genre;
+        this.rating = rating;
+        this.releaseYear = releaseYear;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getGenre() {
+        return genre;
+    }
+
+    public void setGenre(String genre) {
+        this.genre = genre;
+    }
+
+    public double getRating() {
+        return rating;
+    }
+
+    public void setRating(double rating) {
+        this.rating = rating;
+    }
+
+    public int getReleaseYear() {
+        return releaseYear;
+    }
+
+    public void setReleaseYear(int releaseYear) {
+        this.releaseYear = releaseYear;
+    }
+}
+```
 ### MovieController.java
+```
+package com.example.movie;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
 @RestController
 @RequestMapping("/movies")
 public class MovieController {
-    @Autowired
-    private MovieRepository repo;
 
+    private final MovieRepository movieRepository;
+
+    public MovieController(MovieRepository movieRepository) {
+        this.movieRepository = movieRepository;
+    }
+
+    // GET all movies
     @GetMapping
     public List<Movie> getAllMovies() {
-        return repo.findAll();
+        return movieRepository.findAll();
     }
 
+    // GET movie by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Movie> getMovieById(@PathVariable Long id) {
-        return repo.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Movie getMovieById(@PathVariable Long id) {
+        return movieRepository.findById(id).orElse(null);
     }
 
+    // POST - Add movie
     @PostMapping
     public Movie addMovie(@RequestBody Movie movie) {
-        return repo.save(movie);
+        return movieRepository.save(movie);
     }
 
+    // PUT - Update movie
     @PutMapping("/{id}")
-    public ResponseEntity<Movie> updateMovie(@PathVariable Long id, @RequestBody Movie movieDetails) {
-        return repo.findById(id).map(movie -> {
-            movie.setTitle(movieDetails.getTitle());
-            movie.setGenre(movieDetails.getGenre());
-            movie.setYear(movieDetails.getYear());
-            movie.setRating(movieDetails.getRating());
-            return ResponseEntity.ok(repo.save(movie));
-        }).orElse(ResponseEntity.notFound().build());
+    public Movie updateMovie(
+            @PathVariable Long id,
+            @RequestBody Movie movie) {
+
+        Movie existingMovie =
+                movieRepository.findById(id).orElse(null);
+
+        if (existingMovie != null) {
+
+            existingMovie.setTitle(movie.getTitle());
+            existingMovie.setGenre(movie.getGenre());
+            existingMovie.setRating(movie.getRating());
+            existingMovie.setReleaseYear(movie.getReleaseYear());
+
+            return movieRepository.save(existingMovie);
+        }
+
+        return null;
     }
 
+    // DELETE - Delete movie
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteMovie(@PathVariable Long id) {
-        return repo.findById(id).map(movie -> {
-            repo.delete(movie);
-            return ResponseEntity.ok().build();
-        }).orElse(ResponseEntity.notFound().build());
+    public String deleteMovie(@PathVariable Long id) {
+
+        movieRepository.deleteById(id);
+
+        return "Movie deleted successfully";
     }
 }
+```
+## MovieRepository.java
+
+```
+package com.example.movie;
+import org.springframework.data.jpa.repository.JpaRepository;
+public interface MovieRepository
+        extends JpaRepository<Movie, Long> {
+}
+```
+
+## Output
+
+<img width="1895" height="985" alt="image" src="https://github.com/user-attachments/assets/e7ef373d-b19e-47ad-9293-e0aa62acc9c6" />
+
+<img width="1917" height="1012" alt="image" src="https://github.com/user-attachments/assets/aef2a5f6-0ef7-4ed7-99ab-88966502e5fd" />
+
+<img width="1571" height="983" alt="image" src="https://github.com/user-attachments/assets/46db02c8-4fbb-4458-ad3f-4079723675ea" />
+
+<img width="1572" height="987" alt="image" src="https://github.com/user-attachments/assets/5f59bc57-5c2b-4c49-bf7c-e0ded348f2a9" />
+
+## Result
+
+Thus the development of a Spring Boot application to store and retrieve data from a Movies database is completed successfully
